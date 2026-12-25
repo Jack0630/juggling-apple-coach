@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>邊拋邊咬：雜耍吃蘋果教練</title>
+<style>
+:root{--red:#c4202e;--deep:#8f1220;--ink:#231314;--mute:#6d5557;--leaf:#dfe95a;--line:#ead9da;--soft:#fbf1f1;--ok:#2c7a3f;--stage:#1c0d0f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.65 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:0;border-radius:10px;padding:8px 18px;background:var(--soft);font-weight:600}
+button:hover{background:#f4dfe0}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #1b6fd0;outline-offset:2px}
+button.go{background:var(--red);color:#fff}button.go:hover{background:var(--deep)}
+button[aria-pressed=true],button[aria-current]{background:var(--ink);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+h1,h2,h3,p{margin:0}h2{font-size:34px;line-height:1.2;font-weight:900}h3{font-size:19px}
+header{display:flex;align-items:center;gap:14px 28px;flex-wrap:wrap;padding:12px 24px;background:var(--red);color:#fff}
+header h1{font-size:24px;font-weight:900;margin-right:auto}
+header nav{display:flex;gap:6px}header button{background:transparent;color:#fff}header button:hover{background:var(--deep)}
+header button[aria-current]{background:#fff;color:var(--red)}
+main[hidden],[hidden]{display:none!important}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.small{font-size:14.5px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><h1>邊拋邊咬</h1><nav aria-label="主選單"><button data-tab="learn" aria-current="page">一步步教學</button><button data-tab="train">鏡頭練習</button><button data-tab="review">慢動作回放</button></nav></header>
+
+<style>
+#learn{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);min-height:calc(100vh - 68px)}
+.show{background:var(--leaf);display:flex;flex-direction:column;position:relative}
+.show canvas{width:100%;flex:1;min-height:440px;display:block}
+.show>.row{padding:0 20px 18px}.show button{background:#fff;color:var(--ink)}.show button[aria-pressed=true]{background:var(--ink);color:#fff}
+.lesson{padding:30px 36px 28px;display:flex;flex-direction:column;gap:18px;max-width:680px}
+.steps{display:flex;gap:6px;flex-wrap:wrap}.steps button{padding:0;width:44px}
+.steps button.done:not([aria-current]){background:#f0c9cc}
+.lesson ul{margin:0;padding-left:1.2em}.lesson li{margin:5px 0}
+.wrong{background:var(--soft);border-radius:12px;padding:14px 18px}
+.lesson .now{background:var(--leaf);box-shadow:0 0 0 5px var(--leaf);border-radius:3px}
+.lesson .foot{margin-top:auto;padding-top:8px}
+@media(max-width:900px){#learn{grid-template-columns:1fr}.show canvas{min-height:380px;height:52vh}.lesson{padding:22px 18px}h2{font-size:28px}}
+</style>
+<main id="learn">
+ <section class="show" aria-label="動畫示範"><canvas id="demo" role="img" aria-label="雜耍示範動畫"></canvas>
+  <div class="row"><button id="playBtn">暫停</button><span id="speeds" class="row"><button data-s=".2" aria-pressed="false">很慢</button><button data-s=".45" aria-pressed="true">慢動作</button><button data-s="1" aria-pressed="false">原速</button></span><button id="demoSnd" aria-pressed="false">提示音</button><button id="narBtn" aria-pressed="false">語音講解</button></div></section>
+ <section class="lesson"><div class="steps" id="stepNav" aria-label="教學步驟"></div>
+  <h2><span id="sTitle"></span></h2>
+  <p class="small" id="narMsg" role="status" hidden></p><p><span id="sLead"></span></p><ul id="sDo"></ul>
+  <div class="wrong"><h3>容易錯在這裡</h3><p><span id="sWrong"></span></p></div>
+  <div class="row foot"><button id="prevS">上一步</button><button id="nextS" class="go">下一步</button><button id="tryS"></button></div></section>
+</main>
+
+<style>
+#train{display:grid;grid-template-columns:minmax(0,1fr) 330px;min-height:calc(100vh - 68px)}
+.stage{background:var(--stage);color:#fff;display:flex;flex-direction:column;position:sticky;top:0;height:calc(100vh - 68px);min-height:560px;align-self:start}
+.view{position:relative;flex:1;min-height:420px;overflow:hidden}
+.view video,.view>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.view.mirror video,.view.mirror>canvas{transform:scaleX(-1)}
+.say{position:absolute;left:0;right:0;top:0;padding:16px 24px 40px;background:linear-gradient(#1c0d0fe6,#1c0d0f00);text-align:center;pointer-events:none}
+.say b{display:block;font-size:clamp(34px,5.4vw,76px);line-height:1.15;font-weight:900}
+.say span{font-size:clamp(17px,1.9vw,26px)}
+.say.good b{color:var(--leaf)}.say.bad b{color:#ffb3a8}
+.cue{position:absolute;right:20px;bottom:18px;font-size:clamp(60px,10vw,150px);font-weight:900;line-height:1;color:var(--leaf);opacity:0;pointer-events:none}
+.cue.on{opacity:1}
+.start{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px;background:var(--stage)}
+.start h2{color:#fff}.start p{max-width:34em}
+.start ul{text-align:left;margin:0;padding-left:1.2em;max-width:34em}
+#lane{width:100%;height:112px;display:block;background:#2b1619}
+.side{padding:20px;display:flex;flex-direction:column;gap:18px}
+.lv{display:grid;gap:6px}.lv button{text-align:left;display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:9px 14px;line-height:1.4}
+.lv small{grid-column:1/-1;font-weight:400;font-size:14px;opacity:.85}
+.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--red)}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat b{display:block;font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums}
+label.o{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px}
+select{min-height:44px;border:1px solid #cdb5b7;border-radius:10px;background:#fff;padding:4px 10px}
+input[type=checkbox]{width:24px;height:24px;accent-color:var(--red)}
+@media(max-width:900px){#train{grid-template-columns:1fr}}
+</style>
+<main id="train" hidden>
+ <section class="stage"><div class="view mirror" id="view"><video id="cam" playsinline muted></video><canvas id="over"></canvas>
+   <div class="say" id="say" aria-live="polite" hidden><b></b><span></span></div><div class="cue" id="cue" aria-hidden="true"></div>
+   <div class="start" id="start"><h2>先把鏡頭架好</h2><ul><li>離鏡頭約 1.5 到 2 公尺，頭頂到腰都要入鏡</li><li>燈光打亮正面，光越亮，手的殘影越少</li><li>衣服別跟蘋果同色</li></ul><button class="go" id="camBtn">開啟鏡頭</button><p id="loadMsg" class="small" style="color:#e9cfd1">畫面只在這台電腦上處理，不會上傳。</p></div></div>
+  <canvas id="lane" role="img" aria-label="節奏軌道"></canvas></section>
+ <aside class="side"><div class="lv" id="lvs"></div>
+  <div><p id="goalTxt" style="font-weight:600"></p><div class="bar"><i id="goalBar"></i></div></div>
+  <div class="stat"><div><b id="stRun">0</b><span class="small">連續拋</span></div><div><b id="stP">–</b><span class="small">同手間隔 秒</span></div><div><b id="stFps">–</b><span class="small">每秒格數</span></div></div>
+  <p class="small" id="slow" hidden style="color:var(--red)">格數偏低，時機會判斷不準。先把燈光調亮，再關掉其他程式。</p>
+  <div><button id="calBtn" style="width:100%" disabled>讓教練認得蘋果</button><p class="small" id="calMsg">選做。認得後可以判斷拋得夠不夠高。</p></div>
+  <div><label class="o">用哪隻手咬<select id="hand"><option value="R">右手</option><option value="L">左手</option></select></label>
+  <label class="o">提示音（送、咬、放）<input type="checkbox" id="snd" checked></label><label class="o">語音講評<input type="checkbox" id="voice" checked></label><label class="o">過關自動進下一關<input type="checkbox" id="auto" checked></label></div>
+  <div><button id="fileBtn" style="width:100%">改用錄好的影片分析</button><input type="file" id="file" accept="video/*" hidden><p class="small">手機錄的正面影片也可以，分析結果會放在慢動作回放。</p></div>
+  <p class="small">嘴裡還有蘋果就先別咬下一口，小口咬、吞完再繼續。工具只看得到手有沒有送到嘴邊，看不出有沒有真的咬下去。</p></aside>
+</main>
+
+<style>
+#review{display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:calc(100vh - 68px)}
+.player{background:var(--stage);color:#fff;display:flex;flex-direction:column}
+#rep{width:100%;flex:1;min-height:380px}#cmp{width:100%;height:170px;background:#2b1619}
+.player .row{padding:12px 20px}.player button{background:#4a2a2e;color:#fff}.player button[aria-pressed=true]{background:var(--leaf);color:var(--ink)}
+.list{padding:20px;display:flex;flex-direction:column;gap:14px;max-height:calc(100vh - 68px);overflow:auto}
+#reps{display:grid;gap:6px}#reps button{text-align:left;font-weight:400;padding:9px 14px;line-height:1.45}#reps b{display:block}
+.sum{background:var(--soft);border-radius:12px;padding:14px 18px}
+@media(max-width:900px){#review{grid-template-columns:1fr}.list{max-height:none}}
+</style>
+<main id="review" hidden><section class="player"><canvas id="rep" role="img" aria-label="回放畫面"></canvas><canvas id="cmp" role="img" aria-label="你和示範者的時機比較"></canvas>
+ <div class="row"><button id="rPlay">暫停</button><button data-r=".15" aria-pressed="false">0.15 倍</button><button data-r=".3" aria-pressed="true">0.3 倍</button><button data-r="1" aria-pressed="false">原速</button><button id="rB">上一格</button><button id="rF">下一格</button></div></section>
+ <aside class="list"><h2 style="font-size:26px">每一口的紀錄</h2><div class="sum" id="sum">還沒有紀錄。到鏡頭練習的第二關開始，每次送到嘴邊都會自動存下來。</div><div id="reps"></div></aside></main>
+
+<!--ASSETS-->
+<script>
+/*CORE*/
+/*BALL*/
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),store={get(k,d){try{return JSON.parse(localStorage.getItem('bite.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('bite.'+k,JSON.stringify(v))}catch{}}};
+const REF={bite:.69,next:1,other:.49,dwell:.23};   // 兩段示範影片量出的比例（一個循環＝同一隻手兩次拋之間）
+const now=()=>performance.now()/1000;
+let hand=store.get('hand','R');
+const other=()=>hand==='R'?'L':'R',HN=s=>s==='R'?'右手':'左手';
+
+/* ---------- 聲音 ---------- */
+let ac;const audio=()=>{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac};
+function tone(k,at=0){if(!ac)return;const t=ac.currentTime+Math.max(0,at),o=ac.createOscillator(),g=ac.createGain(),S={up:[440,760,.13,'triangle',.5],bite:[1180,1180,.12,'square',.22],down:[520,260,.13,'triangle',.5],ready:[900,900,.04,'sine',.35],win:[660,1320,.4,'triangle',.4]}[k];
+ o.type=S[3];o.frequency.setValueAtTime(S[0],t);o.frequency.exponentialRampToValueAtTime(S[1],t+S[2]);g.gain.setValueAtTime(S[4],t);g.gain.exponentialRampToValueAtTime(.001,t+S[2]+.05);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+S[2]+.08)}
+let lastSay=0;
+function speak(s,force){if(!$('voice').checked||!window.speechSynthesis)return;const n=now();if(!force&&n-lastSay<2.2)return;lastSay=n;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s);u.lang='zh-TW';u.rate=1.25;const v=voiceNow();if(v)u.voice=v;speechSynthesis.speak(u)}
+
+/* ---------- 教學語音 ---------- */
+const TTS=window.speechSynthesis;let badV=new Set();
+const zh=()=>(TTS?TTS.getVoices():[]).filter(v=>/^(zh|cmn)/i.test(v.lang)&&!/HK|yue/i.test(v.lang));
+const rank=v=>(/TW/i.test(v.lang)?0:10)+(/natural|online|google|premium|enhanced/i.test(v.name)?0:2)+(!navigator.onLine&&!v.localService?20:0)+(badV.has(v.name)?50:0);
+function voiceNow(){return zh().sort((a,b)=>rank(a)-rank(b))[0]}
+if(TTS)TTS.getVoices();
+let nOn=false,nTalk=false,nPos=0,nTok=0,nU=null,nTimer;
+const NUM='一二三四五六七八';
+function script(){const s=STEPS[si],li=[...$('sDo').querySelectorAll('span')];
+  return[[$('sTitle'),`第${NUM[si]}步。${s.t.replace('：','，')}。`],[$('sLead'),s.lead],...s.do.map((d,i)=>[li[i],(i?'':'要做的是。')+d+'。']),[$('sWrong'),'容易錯的地方。'+s.w]]}
+function mark(e){document.querySelectorAll('.lesson .now').forEach(x=>x.classList.remove('now'));if(e){e.classList.add('now');const b=e.getBoundingClientRect();if(b.top<0||b.bottom>innerHeight)e.scrollIntoView({block:'center'})}}
+function narUI(m){$('narBtn').setAttribute('aria-pressed',nOn);if(m!==undefined){$('narMsg').textContent=m;$('narMsg').hidden=!m}}
+function quiet(){nTok++;clearTimeout(nTimer);nTalk=false;if(TTS)TTS.cancel();mark(null);narUI()}
+function narrate(from=0){if(!TTS){narUI('這個瀏覽器不支援語音，請改用電腦版 Chrome。');return}
+  quiet();const my=nTok,L=script();nTalk=true;nPos=from;narUI('');
+  const next=()=>{if(my!==nTok)return;if(nPos>=L.length){nPos=0;mark(null);nTalk=false;narUI();return}
+    const[el,t]=L[nPos],u=nU=new SpeechSynthesisUtterance(t),v=voiceNow();u.lang=v?v.lang:'zh-TW';if(v)u.voice=v;let started=0,done=0;
+    const fin=ok=>{if(done||my!==nTok)return;done=1;clearTimeout(nTimer);if(ok){nPos++;nTimer=setTimeout(next,el.tagName==='SPAN'&&nPos>2?320:220);return}
+      if(v&&!badV.has(v.name)){badV.add(v.name);if(zh().some(x=>!badV.has(x.name))){TTS.cancel();nTimer=setTimeout(next,150);return}}
+      badV.clear();const p=nPos;quiet();nOn=false;nPos=p;narUI('發不出聲音。請確認電腦已安裝中文語音，或連上網路後再試。')};
+    u.onstart=()=>{started=1;clearTimeout(nTimer)};u.onend=()=>fin(1);u.onerror=e=>fin(0);
+    mark(el);TTS.speak(u);nTimer=setTimeout(()=>{if(!started)fin(0)},5000)};
+  nTimer=setTimeout(next,80)}
+$('narBtn').onclick=()=>{if(nOn){const p=nPos;nOn=false;quiet();nPos=p;narUI()}else{nOn=true;narrate(nPos)}};
+addEventListener('pagehide',()=>TTS&&TTS.cancel());
+
+/* ---------- 分頁 ---------- */
+let tab='learn';
+function go(t){if(t!=='learn'&&tab==='learn'){const p=nPos;nOn=false;quiet();nPos=p}tab=t;for(const m of['learn','train','review'])$(m).hidden=m!==t;document.querySelectorAll('[data-tab]').forEach(b=>b.dataset.tab===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(t==='review')drawList()}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>go(b.dataset.tab));
+function fit(c){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}const x=c.getContext('2d');x.setTransform(r,0,0,r,0,0);x.clearRect(0,0,w,h);return[x,w,h]}
+const FONT='"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+
+/* ---------- 示範動畫 ---------- */
+const STEPS=[
+ {t:'準備：蘋果、場地、安全',every:0,lead:'先看示範者怎麼拋。動畫像照鏡子，螢幕哪一側的手在動，你就動同一側。',do:['挑三顆大小、重量接近的蘋果，小一點、一手握得住','洗乾淨，每顆先咬一小口，之後牙齒比較好卡進去','站在空地或床邊，掉了也不會撞壞','小口咬；嘴裡有東西就先只拋不咬'],w:'一開始就用三顆蘋果又拋又咬。前兩關用球練就好，動作穩了再換蘋果。',lv:0},
+ {t:'把三顆拋穩',every:0,lead:'咬是塞進原本節奏裡的動作，所以原本的節奏要先穩。',do:['左右手輪流拋，間隔一樣長','每顆的最高點都到眼睛附近','連續 20 拋不亂，再往下走'],w:'越拋越快、越拋越低。覺得趕的時候，把蘋果拋高一點，時間就回來了。',lv:0},
+ {t:'接：在胸口高度接住',every:3,f:[.08,.24],lead:'要咬的那一顆，咬的手提早抬高去接，不要等它掉到腰。',do:['手抬到胸口，等蘋果落進來','接住時掌心朝上，手指在外側','接得高，離嘴巴近，後面才來得及'],w:'等到腰的高度才接，再一路拉到嘴邊。路變長，就一定會遲到。',lv:1},
+ {t:'送：上一顆到最高點就往嘴送',every:3,f:[.24,.5],lead:'看空中那顆，它到最高點就是你的開始訊號。',do:['接住後不停，順著往上帶到嘴邊','是手去找嘴，頭留在原位','眼睛繼續看空中，不看手上的蘋果'],w:'低頭或伸脖子去咬。頭一動，視線跟著跑，下一顆就接不到。',lv:1},
+ {t:'咬：碰到就咬，另一手照拋',every:3,f:[.5,.7],lead:'示範者的手在嘴邊只停約 0.2 秒。這時候另一隻手已經把下一顆拋出去了。',do:['嘴巴提早張開等著','用門牙小小咬一口，手同時往外扯','另一隻手完全不理會，照原本節奏拋'],w:'咬的時候另一隻手跟著停。先用「碰嘴不咬」練到兩手互不影響。',lv:1},
+ {t:'放：直接往下回到腰',every:3,f:[.7,1],lead:'一離開嘴，手就往下沉，借這個往下的力再往上拋。',do:['離嘴後直線往下，不要停在胸前','沉到腰的高度再拋，從落下的那顆下面穿過去','這一拋要跟平常一樣高'],w:'咬完就在胸前直接拋。太低也太急，下一輪會全部擠在一起。',lv:1},
+ {t:'咬一口，接回原本節奏',every:4,lead:'完整做一次：接、送、咬、放、拋。咬完後先正常拋幾輪，確定節奏還在。',do:['先穩定拋 6 次以上再咬','只咬一口，接著正常拋','連續做到 3 次，就算會了'],w:'咬到了就停下來高興。能接回節奏，這一口才算成功。',lv:2},
+ {t:'隔一次咬，再每次都咬',every:2,lead:'影片裡的女生也是這樣開場：先隔一次咬，節奏熱起來後才每次都咬。',do:['先練隔一次，中間那輪用來調整呼吸','穩了再進到每次都咬，三顆會輪流被咬到','嘴巴滿了就回到只拋不咬，吞完再繼續'],w:'每口都咬很大。份量小、咬得淺，才咬得久。',lv:3}];
+let si=0,dt=0,playing=!matchMedia('(prefers-reduced-motion:reduce)').matches,spd=.45,dsnd=false,seen=new Set(store.get('seen',[]));
+const T=.3,PP=.6;
+const isBite=m=>{const e=STEPS[si].every;return e&&((m%2)+2)%2===0&&m>0&&((m/2)%e)===0};
+const D=m=>(isBite(m)?1.7:1.25)*T;
+function hpos(s,t){ // s=+1 咬的手（偶數拋）
+  const base=s>0?0:1;let k=Math.floor((t/T-base)/2)*2+base;const u=t-k*T,m=k+2,b=isBite(m),c=PP-D(m);
+  const K=b?[[0,.3,-.38],[.06,.4,-.25],[c,.56,-.12],[.295,.2,.34],[.33,.07,.43],[.39,.07,.44],[.45,.26,.02],[.545,.46,-.9],[.6,.3,-.38]]:[[0,.3,-.38],[.08,.42,-.24],[c,.62,-.45],[.42,.58,-.85],[.52,.42,-.9],[.6,.3,-.38]];
+  let i=0;while(i<K.length-2&&u>K[i+1][0])i++;
+  const g=(j,a)=>{const p=K[Math.max(0,j-1)],n=K[Math.min(K.length-1,j+1)];return(n[a]-p[a])/(n[0]-p[0])};
+  const h=K[i+1][0]-K[i][0],v=(u-K[i][0])/h,H=a=>{const p=K[i][a],q=K[i+1][a],mp=g(i,a)*h,mq=g(i+1,a)*h,v2=v*v,v3=v2*v;return(2*v3-3*v2+1)*p+(v3-2*v2+v)*mp+(-2*v3+3*v2)*q+(v3-v2)*mq};
+  return[s*H(1),H(2),u/PP,b]}
+function balls(t){const o=[];const n0=Math.floor(t/T);for(let n=n0-3;n<=n0;n++){ // 拋 n → 接於 n+3
+    const tc=(n+3)*T-D(n+3),tr=n*T,te=(n+3)*T;if(t<tr||t>=te)continue;const s=((n%2)+2)%2?-1:1;
+    if(t<tc){const u=(t-tr)/(tc-tr),a=hpos(s,tr+1e-6),b=hpos(-s,tc);o.push({id:((n%3)+3)%3,x:a[0]+(b[0]-a[0])*u,y:a[1]+(b[1]-a[1])*u+4*1.12*u*(1-u)+.08,n})}
+    else{const p=hpos(-s,t);o.push({id:((n%3)+3)%3,x:p[0],y:p[1]+.08,n})}}
+  return o}
+function nb(id,t){let c=0;for(let m=2;m*T<=t+.3;m+=2)if(isBite(m)&&((m%3)+3)%3===id&&m*T-.24<=t)c++;return c%7}
+function apple(x,X,Y,r,b,seed){x.save();x.translate(X,Y);x.beginPath();x.arc(-r*.36,0,r*.78,0,7);x.arc(r*.36,0,r*.78,0,7);x.fillStyle='#ef3e48';x.fill();x.beginPath();x.arc(-r*.45,-r*.35,r*.2,0,7);x.fillStyle='#ff9b98';x.fill();
+  x.strokeStyle='#5a2c17';x.lineWidth=r*.14;x.beginPath();x.moveTo(0,-r*.62);x.lineTo(r*.14,-r*1.1);x.stroke();x.fillStyle='#b9d64a';x.beginPath();x.ellipse(r*.48,-r*.98,r*.34,r*.15,-.4,0,7);x.fill();
+  for(let i=0;i<b;i++){const a=seed+i*.95-.6;x.fillStyle='#fff3c9';x.beginPath();x.arc(Math.cos(a)*r*.82,Math.sin(a)*r*.62,r*.42,0,7);x.fill()}x.restore()}
+function limb(x,a,b,c,w,col){x.strokeStyle=col;x.lineWidth=w;x.lineCap=x.lineJoin='round';x.beginPath();x.moveTo(...a);x.lineTo(...b);x.lineTo(...c);x.stroke()}
+const PH=[['接',.08,.24],['送',.24,.5],['咬',.5,.7],['放',.7,.9],['拋',.9,1.08]];
+function drawDemo(){const[x,w,h]=fit($('demo'));if(!w)return;const S=STEPS[si],stripH=S.every?86:20,U=Math.min((h-stripH-30)/3.05,w/3.1),cx=w/2,sy=30+U*1.42;const mir=hand==='R'?1:-1;const P=(a,b)=>[cx+a*U*mir,sy-b*U];
+  const H=hpos(1,dt),O=hpos(-1,dt),biteNow=H[3]&&H[2]>.5&&H[2]<.68,open=H[3]&&H[2]>.3&&H[2]<.56;
+  x.fillStyle='#c3cd3d';x.beginPath();x.ellipse(cx,sy+U*1.62,U*1.15,U*.09,0,0,7);x.fill();
+  // 身體
+  x.fillStyle='#2f5d8a';x.beginPath();x.moveTo(...P(-.5,.08));x.quadraticCurveTo(...P(0,.26),...P(.5,.08));x.lineTo(...P(.42,-1.6));x.lineTo(...P(-.42,-1.6));x.closePath();x.fill();
+  x.fillStyle='#f3c7a6';x.fillRect(cx-U*.12,sy-U*.32,U*.24,U*.3);
+  x.beginPath();x.ellipse(...P(0,.72),U*.32,U*.4,0,0,7);x.fill();
+  x.fillStyle='#2b1517';x.beginPath();x.ellipse(...P(0,.86),U*.35,U*.3,0,Math.PI,0);x.fill();
+  const bs=balls(dt),air=bs.filter(b=>b.y>.3).sort((a,b)=>b.y-a.y)[0];const lk=air?Math.max(-1,Math.min(1,air.x*1.4)):0;
+  for(const e of[-.13,.13]){x.fillStyle='#fff';x.beginPath();x.ellipse(...P(e,.76),U*.066,U*.05,0,0,7);x.fill();x.fillStyle='#2b1517';x.beginPath();x.arc(...P(e+lk*.03,.775),U*.032,0,7);x.fill()}
+  x.fillStyle='#7c2020';x.beginPath();x.ellipse(...P(0,.53),U*(open?.1:.09),U*(open?.085:biteNow?.04:.016),0,0,7);x.fill();
+  // 手臂
+  for(const[q,s]of[[O,-1],[H,1]]){const a=[s*.47,-.04],up=Math.max(0,Math.min(1,(q[1]+.4)/.9)),e=[s*(.7+.06*up),-.6+.24*up];
+    q.draw=()=>{limb(x,P(...a),P(...e),P(q[0],q[1]-.06),U*.17,s>0?'#4a80b5':'#3d6f9f');x.fillStyle='#f3c7a6';x.beginPath();x.arc(...P(q[0],q[1]-.05),U*.1,0,7);x.fill()}}
+  O.draw();H.draw();
+  if(S.every&&air&&S.f&&S.f[0]===.24&&H[3]&&H[2]>.15&&H[2]<.42){x.strokeStyle='#c4202e';x.lineWidth=5;x.beginPath();x.arc(...P(air.x,air.y),U*.24,0,7);x.stroke()}
+  for(const b of bs)apple(x,...P(b.x,b.y),U*.145,nb(b.id,dt),b.id);
+  x.fillStyle='#f3c7a6';for(const q of[H,O]){x.beginPath();x.ellipse(...P(q[0],q[1]-.045),U*.1,U*.05,0,0,7);x.fill()}
+  // 步驟條
+  if(S.every){const bw=Math.min(w-40,620),x0=(w-bw)/2,y=h-stripH+8;const u=H[2]<.08?H[2]+1:H[2];x.textAlign='center';x.textBaseline='middle';
+    for(const[n,a,b]of PH){const X=x0+(a-.08)*bw,W=(b-a)*bw,on=H[3]&&u>=a&&u<b;const foc=S.f&&a<S.f[1]-.01&&b>S.f[0]+.01;x.fillStyle=on?'#c4202e':foc?'#fff':'#eef3a4';x.fillRect(X+1.5,y,W-3,56);x.fillStyle=on?'#fff':'#231314';x.font='900 24px '+FONT;x.fillText(n,X+W/2,y+29)}
+    if(H[3]){x.fillStyle='#231314';x.fillRect(x0+(u-.08)*bw-1.5,y-7,3,70)}
+    if(H[3]){const p=PH.find(p=>u>=p[1]&&u<p[2]);if(p){x.font=`900 ${Math.round(U*.42)}px ${FONT}`;x.fillStyle='#c4202e';x.fillText(p[0],cx-mir*U*1.08,sy-U*.95)}}}
+}
+function setStep(i){quiet();nPos=0;si=Math.max(0,Math.min(STEPS.length-1,i));dt=6*T*4;if(STEPS[si].every){const e=STEPS[si].every;dt=(e*2-2)*T}const s=STEPS[si];seen.add(si);store.set('seen',[...seen]);
+  $('sTitle').textContent=s.t;$('sLead').textContent=s.lead;$('sWrong').textContent=s.w;$('sDo').replaceChildren(...s.do.map(d=>{const l=document.createElement('li'),c=document.createElement('span');c.textContent=d;l.append(c);return l}));
+  $('prevS').disabled=!si;$('nextS').disabled=si===STEPS.length-1;$('tryS').textContent='去練：'+LV[s.lv].n;
+  [...$('stepNav').children].forEach((b,j)=>{b.classList.toggle('done',seen.has(j));j===si?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current')});narUI('');drawDemo();if(nOn)narrate()}
+let lt=0;
+function loop(ms){const d=Math.min(.05,(ms-lt)/1000);lt=ms;
+  if(tab==='learn'){if(playing){const S=STEPS[si],H=hpos(1,dt),f=S.f&&H[3]&&H[2]>=S.f[0]&&H[2]<=S.f[1],pu=H[2],ob=H[3];dt+=d*spd*(f?.4:1);
+      if(dsnd){const N=hpos(1,dt);for(const[k,a]of[['up',.24],['bite',.52],['down',.7]])if(ob&&pu<a&&N[2]>=a)tone(k)}}drawDemo()}
+  else if(tab==='train')drawLane();else drawReplay(d);
+  requestAnimationFrame(loop)}
+$('playBtn').onclick=()=>{playing=!playing;$('playBtn').textContent=playing?'暫停':'播放'};$('playBtn').textContent=playing?'暫停':'播放';
+$('speeds').onclick=e=>{const b=e.target.closest('button');if(!b)return;spd=+b.dataset.s;for(const c of $('speeds').children)c.setAttribute('aria-pressed',c===b)};
+$('demoSnd').onclick=()=>{audio();dsnd=!dsnd;$('demoSnd').setAttribute('aria-pressed',dsnd)};
+$('prevS').onclick=()=>setStep(si-1);$('nextS').onclick=()=>setStep(si+1);$('tryS').onclick=()=>{setLevel(STEPS[si].lv);go('train')};
+
+/* ---------- 關卡 ---------- */
+const LV=[{n:'第一關　三顆拋穩',d:'連續 20 拋，節奏平均',every:0,goal:20,g:'連續穩定拋'},
+ {n:'第二關　碰嘴不咬',d:'用球就好，聽提示送到嘴邊',every:6,goal:5,g:'時機正確'},
+ {n:'第三關　咬一口接回去',d:'咬完要繼續拋',every:6,goal:3,g:'咬完接回節奏'},
+ {n:'第四關　隔一次咬',d:'咬一次、休息一次',every:2,goal:6,streak:1,g:'連續時機正確'},
+ {n:'第五關　每次都咬',d:'示範影片的程度',every:1,goal:10,streak:1,g:'連續時機正確'}];
+let lv=store.get('lv',0),passed=new Set(store.get('passed',[]));
+const S={core:new Core(),run:0,runStart:0,cyc:0,score:0,pend:[],marks:[],exp:[],lastLow:0,on:false,won:false};
+let reps=[],ring=[],live=false,mode='cam';
+$('lvs').replaceChildren(...LV.map((l,i)=>{const b=document.createElement('button');b.innerHTML=`<span>${l.n}</span><span class="ck"></span><small>${l.d}</small>`;b.onclick=()=>setLevel(i);return b}));
+function setLevel(i){lv=i;store.set('lv',i);S.score=0;S.won=false;S.cyc=0;S.exp=[];S.pend=[];S.run=0;ui();msg(LV[i].n.slice(4),i?'先穩定拋，聽到「叩」表示下一顆要送到嘴邊':'站好就開始拋，不用按任何按鈕')}
+function ui(){[...$('lvs').children].forEach((b,i)=>{i===lv?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current');b.querySelector('.ck').textContent=passed.has(i)?'已過關':''});
+  const l=LV[lv];$('goalTxt').textContent=`${l.g} ${Math.min(S.score,l.goal)} / ${l.goal}`;$('goalBar').style.width=Math.min(100,S.score/l.goal*100)+'%';$('stRun').textContent=S.run;const p=S.core.period(hand);$('stP').textContent=isNaN(p)?'–':p.toFixed(2)}
+function msg(a,b='',k=''){const e=$('say');e.className='say '+k;e.children[0].textContent=a;e.children[1].textContent=b}
+let cueT=[];function cue(txt,at){cueT.push(setTimeout(()=>{const c=$('cue');c.textContent=txt;c.classList.add('on');clearTimeout(cue.x);cue.x=setTimeout(()=>c.classList.remove('on'),170)},Math.max(0,at*1000)))}
+function clearCues(){cueT.forEach(clearTimeout);cueT=[]}
+
+/* 每一格進來：f={t,mouth,nose,R,L,sw,ball?}，單位為畫面像素 */
+function feed(f){
+  const c=S.core,ev=c.push(f),t=f.t,L=LV[lv];
+  if(f.peak!=null)S.marks.push({k:'peak',t,h:f.peak});
+  for(const e of ev){
+    if(e.type==='low'){S.marks.push({k:e.hand===hand?'H':'O',t:e.t});
+      if(!S.on){S.on=true;S.run=0;S.cyc=0;if(lv===0)S.score=0}
+      S.run++;S.lastLow=t;
+      if(e.hand===hand)onCycle(e,t)}
+    else{S.marks.push({k:'B',t:e.t,hand:e.hand,t0:e.t0,t1:e.t1});if(e.hand===hand)S.pend.push(e)}}
+  // 講評要等一個循環後才看得出有沒有接回去
+  while(S.pend.length){const b=S.pend[0],P=base(b.t);if(t<b.t+P*1.02+.12)break;S.pend.shift();judge(b,P)}
+  while(S.exp.length&&t>S.exp[0].t+S.exp[0].P*.75){const x=S.exp.shift();if(!c.bites.some(b=>b.hand===hand&&Math.abs(b.t-x.t)<x.P*.62)&&!c.near[hand]&&S.on){const hi=Math.max(...hist.filter(q=>Math.abs(q.t-x.t)<x.P*.4).map(q=>q['h'+hand]??-9));verdict(null,hi>-.85?'再靠近嘴巴一點':'這次沒送到嘴邊',hi>-.85?'手有抬起來，但還差一截':'聽到往上的音，就把手往嘴帶','bad')}}
+  hist.push(c.last||{});if(hist.length>150)hist.shift();
+  while(S.marks.length&&S.marks[0].t<t-8)S.marks.shift();
+  const P=base(t);
+  if(S.on&&t-S.lastLow>Math.max(1.3,(P||.8)*2)){S.on=false;const n=S.run;S.cyc=0;S.exp=[];clearCues();
+    if(S.won){S.won=false;if($('auto').checked&&lv<LV.length-1){setLevel(lv+1);speak('進到'+LV[lv].n.replace('　','，'),true)}}
+    else if(n>3){msg(`停了，這輪拋了 ${n} 次`,'準備好再直接開始');if(L.streak)S.score=0}
+    c.bot.R=[];c.bot.L=[];S.run=0}
+  ui()}
+let hist=[];
+const base=t=>{const c=S.core,b=c.bot[hand].filter(x=>x.t<=t+.01).slice(-8),d=[];for(let i=1;i<b.length;i++){const x=b[i].t-b[i-1].t;if(x>.3&&x<1.5)d.push(x)}return d.length>1?med(d):(isNaN(c.period(hand))?.75:c.period(hand))};
+function onCycle(e,t){const L=LV[lv],P=base(t);S.cyc++;
+  if(!L.every){const sp=Math.max(S.core.spread('R')||0,S.core.spread('L')||0);
+    const o=S.core.bot[other()].filter(x=>x.t<e.t).pop(),ph=o?(e.t-o.t)/P:.5;
+    if(S.run<8){msg('很好，繼續','','');return}
+    if(sp>.17){S.score=Math.max(0,S.score-2);msg('節奏忽快忽慢','拋高一點，讓自己有時間','bad');speak('拋高一點，放慢')}
+    else if(ph<.28||ph>.74){msg('左右手間隔不平均','想像「左、右、左、右」一樣長','bad');speak('左右平均')}
+    else{S.score=Math.max(S.score,S.run-3);msg('很穩',`連續 ${S.run} 拋`,'good');win()}
+    return}
+  if(S.cyc<3)return;
+  const k=(S.cyc-3)%L.every, bite=L.every===1||k===L.every-1, pre=L.every>1&&k===L.every-2;
+  if(mode!=='cam')return;
+  if(pre){if($('snd').checked)tone('ready');if(L.every>2)msg('下一顆','準備送到嘴邊')}
+  if(bite){const tb=e.t+REF.bite*P,d=tb-t,lead=Math.max(.17,Math.min(.3,P*.3));S.exp.push({t:tb,P});
+    if($('snd').checked){if(d-lead>-.06)tone('up',d-lead);tone('bite',d);tone('down',d+.13)}
+    cue('送',d-lead);cue('咬',d);cue('放',d+.15)}}
+function judge(b,P){if(!LV[lv].every)return;const c=S.core,H=c.bot[hand],O=c.bot[other()],pv=H.filter(x=>x.t<b.t-.05).pop(),nx=H.find(x=>x.t>b.t+.03);
+  if(H.filter(x=>x.t<b.t).length<3&&pv&&nx&&nx.t-pv.t>.3&&nx.t-pv.t<1.5)P=nx.t-pv.t;const ob=O.filter(x=>x.t<=b.t+.1).pop(),oa=O.find(x=>x.t>b.t+.1);const ph=pv?(b.t-pv.t)/P:NaN,warm=H.filter(x=>x.t<b.t).length<3,okPh=!warm&&ph>.3&&ph<1.3;
+  const q=hist.filter(h=>h.t>b.t-P*1.2&&h.t<b.t-P*.55),z=hist.filter(h=>Math.abs(h.t-b.t)<.08);
+  const mv=q.length&&z.length?Math.hypot(med(q.map(h=>h.nose[0]))-med(z.map(h=>h.nose[0])),med(q.map(h=>h.nose[1]))-med(z.map(h=>h.nose[1])))/b_sw():0;
+  const pk=S.marks.filter(m=>m.k==='peak'&&m.t>b.t-P*1.1&&m.t<b.t+P*.4).map(m=>m.h);const off=okPh?(ph-REF.bite)*P:0;
+  const oh=hist.filter(h=>h.t>b.t-P*.45&&h.t<b.t+P*.7).map(h=>h['h'+other()]).filter(v=>v!=null),still=oh.length?Math.max(...oh)-Math.min(...oh):9;
+  let r;
+  if(!nx)r=['咬完就停住了','離嘴後手直接往下，接著拋出去','停住'];
+  else if(!warm&&ob&&(oa?oa.t-ob.t:P*1.7)>P*1.5&&still<.4)r=[HN(other())+'停了','咬的時候，另一隻手照常拋','另一手停'];
+  else if(b.dwell>Math.max(.5,P*.7))r=['在嘴邊停太久',`停了 ${b.dwell.toFixed(2)} 秒，碰到就咬、咬了就放`,'停太久'];
+  else if(okPh&&ph<.48)r=['太早送',`早了約 ${Math.abs(off).toFixed(2)} 秒，等上一顆飛到最高點`,'太早'];
+  else if(okPh&&ph>1)r=['太晚送',`晚了約 ${off.toFixed(2)} 秒，接高一點、接到就往上`,'太晚'];
+  else if(pv&&nx.t-pv.t>P*1.4&&okPh)r=['咬完節奏變慢','放下的速度跟平常一樣','變慢'];
+  else if(mv>.32)r=['頭不要去追蘋果','手去找嘴，頭留在原位','頭在動'];
+  else if(pk.length>4&&Math.max(...pk)<-.2)r=['拋太低','最高點至少到嘴巴，時間才夠','拋太低'];
+  verdict({b,P,ph,off,pv:pv&&pv.t,nx:nx&&nx.t,ob:ob&&ob.t},r?r[0]:'時機剛好',r?r[1]:'就是這個感覺',r?'bad':'good',r?r[2]:'')}
+const b_sw=()=>S.core.last.sw;
+function verdict(d,a,b,k,tag){const L=LV[lv],good=k==='good';
+  if(d){const clip=ring.filter(f=>f.t>d.b.t-d.P*1.15&&f.t<d.b.t+d.P*1.05);reps.push({...d,mir:mode==='cam',a,why:b,good,tag,clip,lv,no:reps.length+1});if(reps.length>200)reps.shift();
+    const old=reps[reps.length-41];if(old)old.clip=[]}
+  if(mode!=='cam')return;
+  msg(a,b,k);if(good){S.score++;speak('好')}else{if(L.streak)S.score=0;speak(a)}
+  if(good)win()}
+function win(){if(S.score>=LV[lv].goal&&!S.won){S.won=true;passed.add(lv);store.set('passed',[...passed]);msg('過關！',lv<4&&$('auto').checked?'停下來就會進到下一關':'可以停了','good');tone('win');speak('過關',true)}}
+
+/* ---------- 節奏軌道 ---------- */
+function drawLane(){const[x,w,h]=fit($('lane'));if(!w)return;const n=mode==='cam'?now():S.tFile||0,sx=w*.62,px=w/4.4,X=t=>sx+(t-n)*px;x.font='600 14px '+FONT;x.textBaseline='middle';
+  for(const e of S.exp){const a=X(e.t-e.P*.3),b=X(e.t),c=X(e.t+.15);x.fillStyle='#8f1220';x.fillRect(a,14,b-a-1,h-28);x.fillStyle='#dfe95a';x.fillRect(b-3,14,Math.max(10,c-b),h-28);x.fillStyle='#fff';x.fillText('送',a+4,30);x.fillStyle='#231314';x.fillText('咬',b,30)}
+  for(const m of S.marks){const u=X(m.t);if(u<-20)continue;if(m.k==='H'||m.k==='O'){x.fillStyle=m.k==='H'?'#ff8b86':'#fff';x.beginPath();x.arc(u,m.k==='H'?h*.72:h*.42,7,0,7);x.fill()}else if(m.k==='B'&&m.hand===hand){x.strokeStyle='#dfe95a';x.lineWidth=4;x.strokeRect(X(m.t0),h*.72-15,Math.max(8,X(m.t1)-X(m.t0)),30)}}
+  x.fillStyle='#fff';x.fillRect(sx-1.5,0,3,h);x.fillStyle='#2b1619';x.fillRect(0,0,104,h);x.fillStyle='#fff';x.fillText(HN(other())+'拋',14,h*.42);x.fillStyle='#ff8b86';x.fillText(HN(hand)+'拋',14,h*.72)}
+
+/* ---------- 姿態模型 ---------- */
+let pose,result,urls={};
+async function assets(){for(const s of document.querySelectorAll('script[data-asset]')){const bin=atob(s.textContent.trim()),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+    const b=await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();urls[s.dataset.asset]=URL.createObjectURL(new Blob([b],{type:s.dataset.asset.endsWith('.js')?'text/javascript':s.dataset.asset.endsWith('.wasm')?'application/wasm':'application/octet-stream'}));s.remove();await new Promise(r=>setTimeout(r))}}
+async function loadPose(){if(pose)return;await assets();
+  await new Promise((ok,no)=>{const s=document.createElement('script');s.src=urls['pose.js'];s.onload=ok;s.onerror=()=>no(Error('模型載入失敗'));document.head.append(s)});
+  const p=new Pose({locateFile:f=>urls[f]||f});p.setOptions({modelComplexity:1,smoothLandmarks:false,minDetectionConfidence:.5,minTrackingConfidence:.5});p.onResults(r=>result=r);await p.initialize();pose=p}
+const ball=new Ball(),bc=document.createElement('canvas'),bx=bc.getContext('2d',{willReadFrequently:true}),rc=document.createElement('canvas'),rx=rc.getContext('2d');
+let W=1,Hh=1,cal=null,frames=[],lite=false;
+function small(src){bc.width=200;bc.height=Math.round(200*Hh/W);bx.drawImage(src,0,0,bc.width,bc.height);return bx.getImageData(0,0,bc.width,bc.height)}
+async function process(src,t){W=src.videoWidth;Hh=src.videoHeight;result=null;
+  const rs=Math.min(1,560/Math.max(W,Hh)*1.0);rc.width=W*rs;rc.height=Hh*rs;rx.drawImage(src,0,0,rc.width,rc.height);
+  const img=(ball.w||cal)?small(src):null;
+  await pose.send({image:rc});const lm=result&&result.poseLandmarks;let f=null,bl=[];
+  if(lm){const p=i=>[lm[i].x*W,lm[i].y*Hh],m=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];f={t,mouth:m(p(9),p(10)),nose:p(0),R:m(p(18),p(20)),L:m(p(17),p(19)),sw:Math.hypot(p(11)[0]-p(12)[0],p(11)[1]-p(12)[1]),sh:m(p(11),p(12)),vis:Math.min(lm[15].visibility,lm[16].visibility),el:[p(14),p(13)],shs:[p(12),p(11)]};
+    if(img){const k=200/W;if(cal)calib(img,f,k);
+      if(ball.w){bl=ball.find(img,Math.max(3,f.sw*k*.09)).map(b=>({x:b.x/k,y:b.y/k,r:b.r/k}));const air=bl.filter(b=>b.y<f.sh[1]&&Math.abs(b.x-f.mouth[0])<f.sw*1.6&&Math.min(Math.hypot(b.x-f.R[0],b.y-f.R[1]),Math.hypot(b.x-f.L[0],b.y-f.L[1]))>f.sw*.22);if(air.length)f.peak=Math.max(...air.map(b=>(f.mouth[1]-b.y)/f.sw))}}}
+  const fr={t,f,bl,blob:null,w:W,h:Hh};ring.push(fr);while(ring.length&&ring[0].t<t-9)ring.shift();
+  await new Promise(r=>rc.toBlob(b=>{fr.blob=b;r()},'image/jpeg',.72));
+  return fr}
+function skeleton(x,fr,k){const f=fr.f;if(!f)return;x.lineCap='round';for(const[i,s]of[[0,'R'],[1,'L']]){x.strokeStyle=s===hand?'#ff8b86':'#fff';x.lineWidth=5;x.beginPath();x.moveTo(f.shs[i][0]*k,f.shs[i][1]*k);x.lineTo(f.el[i][0]*k,f.el[i][1]*k);x.lineTo(f[s][0]*k,f[s][1]*k);x.stroke();x.beginPath();x.arc(f[s][0]*k,f[s][1]*k,9,0,7);x.fillStyle=x.strokeStyle;x.fill()}
+  x.strokeStyle='#dfe95a';x.lineWidth=3;x.beginPath();x.arc(f.mouth[0]*k,f.mouth[1]*k,f.sw*.5*k,0,7);x.setLineDash([8,8]);x.stroke();x.setLineDash([]);
+  for(const b of fr.bl){x.beginPath();x.arc(b.x*k,b.y*k,b.r*1.35*k,0,7);x.stroke()}}
+function place(f){if(!f)return'看不到你，站到畫面中間';if(f.sw/W>.36||f.sw/Hh>.42)return'往後退一點';if(f.sw/W<.07)return'往前靠近一點';if(f.mouth[1]-f.sw<-.02*Hh)return'頭頂出鏡了，鏡頭往上抬或往後退';if(f.sh[1]+f.sw*1.15>Hh)return'要看到腰，鏡頭往下或往後退';return''}
+function drawOver(fr){const c=$('over');c.width=W;c.height=Hh;const x=c.getContext('2d');x.drawImage(rc,0,0,W,Hh);skeleton(x,fr,1);if(cal&&fr.f){const q=calPos(fr.f);x.strokeStyle='#dfe95a';x.lineWidth=6;x.beginPath();x.arc(q[0],q[1],q[2]*1.25,0,7);x.stroke()}}
+
+/* ---------- 認蘋果 ---------- */
+const calPos=f=>[f.sh[0],f.sh[1]+f.sw*.5,f.sw*.1];
+function calib(img,f,k){const e=now()-cal.t;if(e<4){msg('蘋果放進圓圈裡',`${Math.ceil(4-e)} 秒後拍，手從後面拿`);return}const[a,b,r]=calPos(f);cal.s.push({img,cx:a*k,cy:b*k,r:Math.max(3,r*k)});
+  if(cal.s.length>=8){const cov=ball.learn(cal.s);cal=null;if(cov<.35){ball.w=null;$('calMsg').textContent='認不出來：蘋果可能不在圈內，或顏色跟衣服、背景太像。換件衣服再試。';msg('認不出這顆蘋果','換件不同色的衣服，或調亮燈光','bad')}else{$('calMsg').textContent='認得了。畫面上的黃圈就是追到的蘋果。';msg('認得了','可以開始拋','good');speak('認得了',true)}}}
+$('calBtn').onclick=()=>{audio();cal={t:now(),s:[]}};
+
+/* ---------- 鏡頭 ---------- */
+const cam=$('cam');let stream,token=0;
+$('camBtn').onclick=async()=>{audio();const b=$('camBtn');b.disabled=true;const m=$('loadMsg');
+  try{m.textContent='請在瀏覽器跳出的視窗按「允許」。';stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:960},height:{ideal:720},frameRate:{ideal:60}},audio:false})}
+  catch(e){b.disabled=false;m.textContent=e.name==='NotAllowedError'?'鏡頭被擋住了。點網址列左邊的圖示，把攝影機改成允許，再按一次。':e.name==='NotReadableError'?'鏡頭正被別的程式使用，關掉 LINE、Zoom 之類的再試。':'找不到可用的鏡頭（'+(e.name||'不支援')+'）。請用電腦版 Chrome 開啟這個檔案。';return}
+  try{m.textContent='鏡頭開好了，正在載入動作辨識，第一次約需幾秒到半分鐘。';await loadPose()}catch(e){b.disabled=false;stream.getTracks().forEach(t=>t.stop());m.textContent='動作辨識載入失敗，請更新 Chrome 並確認已開啟硬體加速，再試一次。';console.error(e);return}
+  cam.srcObject=stream;await cam.play();begin()};
+function resetSession(){S.core=new Core();Object.assign(S,{run:0,cyc:0,score:0,pend:[],marks:[],exp:[],on:false,won:false});ring=[];hist=[]}
+async function begin(){mode='cam';live=true;resetSession();$('view').classList.add('mirror');$('start').hidden=true;$('say').hidden=false;$('calBtn').disabled=false;$('camBtn').disabled=false;setLevel(lv);const my=++token;let last=0;frames=[];
+  while(my===token&&live){const cap=await new Promise(r=>{let d=0;const go=(n,m)=>{if(!d){d=1;r(m&&m.captureTime?m.captureTime/1000:now())}};if(cam.requestVideoFrameCallback)cam.requestVideoFrameCallback(go);setTimeout(go,120)});
+    if(my!==token)return;const t=Math.max(last+.001,Math.min(cap,now()));last=t;
+    let fr;try{fr=await process(cam,t)}catch(e){console.error(e);msg('辨識中斷了','重新整理頁面再開一次','bad');return}
+    if(my!==token)return;frames.push(now());while(frames[0]<now()-2)frames.shift();const fps=frames.length/2;if(frames[0]<now()-1.7){$('stFps').textContent=Math.round(fps);
+      if(fps<20&&!lite&&S.warm&&now()-S.warm>5){lite=true;pose.setOptions({modelComplexity:0});S.warm=now()}else if(S.warm&&now()-S.warm>5){$('slow').hidden=fps>=18}else S.warm=S.warm||now()}
+    drawOver(fr);const p=cal?'':place(fr.f);if(p&&!S.on)msg(p,'','bad');else if(!S.on&&S.wasP)msg('位置剛好，可以開始',LV[lv].n.slice(4));S.wasP=!!p&&!S.on;
+    if(fr.f&&!cal)feed(fr.f);else ui()}}
+
+/* ---------- 影片檔 ---------- */
+$('fileBtn').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)analyze(f)};
+async function analyze(file){audio();token++;live=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}cam.srcObject=null;const m=$('loadMsg');$('start').hidden=false;$('say').hidden=true;$('camBtn').disabled=true;m.textContent='正在載入動作辨識。';
+  try{await loadPose();cam.src=URL.createObjectURL(file);await new Promise((r,n)=>{cam.onloadeddata=r;cam.onerror=()=>n(Error('format'))})}catch(x){$('camBtn').disabled=false;m.textContent='這個影片打不開，請轉成 MP4 再試。';return}
+  mode='file';resetSession();const keep=lv;if(lv===0)lv=4;$('view').classList.remove('mirror');$('start').hidden=true;$('say').hidden=false;$('calBtn').disabled=true;const n0=reps.length,my=++token,dur=Math.min(cam.duration,90);
+  for(let t=0;t<dur-.02;t+=1/30){if(my!==token){lv=keep;return}cam.currentTime=t+.012;await new Promise(r=>{cam.onseeked=r;setTimeout(r,1500)});const fr=await process(cam,t);S.tFile=t;drawOver(fr);if(fr.f)feed(fr.f);msg(`分析中 ${Math.round(t/dur*100)}%`,`找到 ${reps.length-n0} 口`)}
+  S.pend=[];
+  lv=keep;ui();$('start').hidden=false;$('say').hidden=true;$('camBtn').disabled=false;m.textContent=reps.length>n0?'分析完成。':`整段沒看到${HN(hand)}送到嘴邊。如果影片是鏡像或用另一隻手，請切換「用哪隻手咬」再試。`;cam.removeAttribute('src');cam.load();if(reps.length>n0){pick(reps[n0]);go('review')}}
+
+/* ---------- 回放 ---------- */
+let cur=null,rt=0,rp=true,rs=.3,cache=new Map();
+async function pick(r){cur=r;rt=0;for(const v of cache.values())v.close&&v.close();cache=new Map();drawList();for(const f of r.clip)if(f.blob){const b=await createImageBitmap(f.blob);if(cur!==r){b.close();return}cache.set(f,b)}}
+function drawList(){if(!reps.length)return;const g=reps.filter(r=>r.good).length,c={};reps.forEach(r=>r.tag&&(c[r.tag]=(c[r.tag]||0)+1));const top=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];
+  $('sum').textContent=`${reps.length} 口裡有 ${g} 口時機剛好。`+(top?`最常見的問題是「${top[0]}」，出現 ${top[1]} 次，下一輪先專心改這個。`:'');
+  $('reps').replaceChildren(...reps.slice(-40).reverse().map(r=>{const b=document.createElement('button'),h=document.createElement('b');h.textContent=`第 ${r.no} 口　${r.a}`;b.append(h,r.why);if(r===cur)b.setAttribute('aria-current','true');b.onclick=()=>pick(r);return b}));if(!cur)pick(reps[reps.length-1])}
+function drawReplay(d){const[x,w,h]=fit($('rep')),[y,cw,ch]=fit($('cmp'));if(!cur||!cur.clip.length){x.fillStyle='#fff';x.font='18px '+FONT;x.textAlign='center';x.fillText(cur?'這一口的畫面已清掉，只留最近 40 口':'選一口來看',w/2,h/2);return}
+  const c=cur.clip,a=c[0].t,len=c[c.length-1].t-a;if(rp){rt+=d*rs;if(rt>len+.25)rt=0}const t=a+Math.min(rt,len);let f=c[0];for(const q of c)if(q.t<=t+1e-4)f=q;
+  const im=cache.get(f);if(im){const k=Math.min(w/im.width,h/im.height),W2=im.width*k,H2=im.height*k;x.save();x.translate((w-W2)/2,(h-H2)/2);if(cur.mir){x.translate(W2,0);x.scale(-1,1)}x.drawImage(im,0,0,W2,H2);skeleton(x,f,W2/f.w);x.restore()}
+  // 比較軌：以上一次拋的低點為 0
+  const P=cur.P,z=cur.pv&&cur.b.t-cur.pv<P*1.35?cur.pv:cur.b.t-REF.bite*P,x0=96,sx=(cw-x0-30)/1.45,X=u=>x0+(u+.15)*sx;y.textBaseline='middle';y.font='600 15px '+FONT;y.textAlign='left';
+  const row=(Y,n,b0,b1,nx,o)=>{y.fillStyle='#fff';y.textAlign='left';y.fillText(n,16,Y);y.strokeStyle='#6b4145';y.lineWidth=2;y.beginPath();y.moveTo(x0,Y);y.lineTo(cw-14,Y);y.stroke();y.fillStyle='#dfe95a';y.fillRect(X(b0),Y-17,Math.max(6,(b1-b0)*sx),34);y.fillStyle='#231314';y.textAlign='center';y.fillText('咬',X((b0+b1)/2),Y);
+    for(const[u,l,col]of[[0,'拋','#ff8b86'],[nx,'再拋','#ff8b86'],[o,'另一手拋','#fff']]){if(u==null||u<-.15||u>1.35)continue;y.fillStyle=col;y.beginPath();y.arc(X(u),Y,8,0,7);y.fill();y.fillText(l,X(u),Y+(col==='#fff'?-24:26))}};
+  row(40,'示範者',REF.bite-.16,REF.bite+.16,1,REF.other);row(118,'你',(cur.b.t0-z)/P,(cur.b.t1+.033-z)/P,cur.nx&&(cur.nx-z)/P,cur.ob&&(cur.ob-z)/P);
+  const u=X((t-z)/P);if(u>x0){y.fillStyle='#fff';y.fillRect(u-1.5,0,3,ch)}}
+$('rPlay').onclick=()=>{rp=!rp;$('rPlay').textContent=rp?'暫停':'播放'};
+const stepF=k=>{rp=false;$('rPlay').textContent='播放';if(!cur||!cur.clip.length)return;const c=cur.clip,t=c[0].t+rt;let i=0;c.forEach((q,j)=>{if(q.t<=t+1e-4)i=j});i=Math.max(0,Math.min(c.length-1,i+k));rt=c[i].t-c[0].t+1e-5};
+$('rB').onclick=()=>stepF(-1);$('rF').onclick=()=>stepF(1);
+document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{rs=+b.dataset.r;document.querySelectorAll('[data-r]').forEach(c=>c.setAttribute('aria-pressed',c===b))});
+
+$('hand').value=hand;$('hand').onchange=e=>{hand=e.target.value;store.set('hand',hand);setLevel(lv)};
+$('stepNav').replaceChildren(...STEPS.map((s,i)=>{const b=document.createElement('button');b.textContent=i+1;b.title=s.t;b.setAttribute('aria-label',`第 ${i+1} 步 ${s.t}`);b.onclick=()=>setStep(i);return b}));
+document.addEventListener('keydown',e=>{if(tab==='learn'&&!/INPUT|SELECT/.test(e.target.tagName)){if(e.key==='ArrowRight')setStep(si+1);if(e.key==='ArrowLeft')setStep(si-1);if(e.key===' '&&e.target===document.body){e.preventDefault();$('narBtn').click()}}});
+setStep(0);ui();requestAnimationFrame(loop);
+if(location.hash==='#dev')window.dev={S,feed,setLevel,go,setStep,setDt:v=>{dt=v;playing=false;drawDemo()},reps:()=>reps,LV,ring:()=>ring,begin,analyze,pick,show(){$('start').hidden=true;$('say').hidden=false;live=true;mode='cam'},verdicts:()=>reps.map(r=>r.a),setHand(h){hand=h},hist:()=>hist,clearCues};
+}
+</script></body></html>
